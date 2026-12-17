@@ -1,0 +1,70 @@
+# See https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# compiled output
+dist
+tmp
+out-tsc
+*.tsbuildinfo
+.expo
+.expo-shared
+
+# dependencies
+node_modules
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# misc
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+
+# System Files
+.DS_Store
+Thumbs.db
+
+.cursor/rules/nx-rules.mdc
+.github/instructions/nx.instructions.md
+
+# Replit
+.cache/
+.local/
+
+# Generated test outputs and visual previews
+/.agents/outputs/
+/generated-artifacts/
+
+# CAD drawings, templates, and plot styles supplied for local use only
+/attached_assets/*.dwg
+/attached_assets/*.DWG
+/attached_assets/*.dxf
+/attached_assets/*.DXF
+/attached_assets/*.dwt
+/attached_assets/*.DWT
+/attached_assets/*.dws
+/attached_assets/*.DWS
+/attached_assets/*.ctb
+/attached_assets/*.stb
+
+# Private company CAD files and large local OCR data
+/artifacts/pid-mapping-studio/src/assets/company-symbol-library.dxf
+/artifacts/pid-mapping-studio/src/lib/cad-standards-candidates.json
+/artifacts/pid-mapping-studio/eng.traineddata

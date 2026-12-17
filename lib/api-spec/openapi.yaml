@@ -1,0 +1,498 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: admin-library
+    description: Admin-only company library and project standards
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /admin/session:
+    get:
+      operationId: getAdminSession
+      tags: [admin-library]
+      summary: List the signed-in user's approved company memberships
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Memberships available to this user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSession"
+        "401":
+          description: Sign-in is required
+  /admin/companies:
+    post:
+      operationId: createCompany
+      tags: [admin-library]
+      summary: Create an isolated company library
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+      responses:
+        "201":
+          description: Company created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Company"
+        "403":
+          description: Owner access is required
+  /admin/companies/{companyId}/admins:
+    post:
+      operationId: addCompanyAdmin
+      tags: [admin-library]
+      summary: Approve a verified user as a company admin
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "201":
+          description: Admin access approved
+        "403":
+          description: Owner access is required
+  /admin/companies/{companyId}/library:
+    get:
+      operationId: getCompanyLibrary
+      tags: [admin-library]
+      summary: Read private company symbols and library files
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+      responses:
+        "200":
+          description: Private library data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyLibrary"
+        "403":
+          description: Approved company admin access is required
+  /admin/companies/{companyId}/library/import:
+    post:
+      operationId: importCompanyLibraryItems
+      tags: [admin-library]
+      summary: Add unapproved library items for admin review
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 500
+                  items:
+                    $ref: "#/components/schemas/LibrarySymbolInput"
+      responses:
+        "201":
+          description: Items saved with review required
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [importedCount, reviewRequired]
+                properties:
+                  importedCount:
+                    type: integer
+                  reviewRequired:
+                    type: boolean
+  /admin/companies/{companyId}/library/import-supplied:
+    post:
+      operationId: importSuppliedCompanyLibrary
+      tags: [admin-library]
+      summary: Import the supplied standard library privately for first-time review
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+      responses:
+        "201":
+          description: Supplied library imported privately, pending admin review
+        "409":
+          description: Company library already contains items
+  /admin/companies/{companyId}/library/{symbolId}:
+    patch:
+      operationId: updateCompanyLibraryItem
+      tags: [admin-library]
+      summary: Edit or approve a company library item
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+        - name: symbolId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [needs-review, approved, excluded]
+                name:
+                  type: string
+                category:
+                  type: string
+                discipline:
+                  type: string
+                  enum: [P&ID, PFD]
+      responses:
+        "200":
+          description: Item updated
+        "403":
+          description: Approved company admin access is required
+  /admin/companies/{companyId}/projects:
+    get:
+      operationId: listCompanyProjects
+      tags: [admin-library]
+      summary: List projects that use this company's standard library
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+      responses:
+        "200":
+          description: Company projects
+    post:
+      operationId: createCompanyProject
+      tags: [admin-library]
+      summary: Create a project with isolated library overrides
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+      responses:
+        "201":
+          description: Project created
+  /admin/companies/{companyId}/projects/{projectId}/overrides:
+    get:
+      operationId: listProjectLibraryOverrides
+      tags: [admin-library]
+      summary: List project-only library replacement rules
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+        - $ref: "#/components/parameters/projectId"
+      responses:
+        "200":
+          description: Project overrides
+    post:
+      operationId: saveProjectLibraryOverride
+      tags: [admin-library]
+      summary: Save a project-only replacement for an approved library item
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+        - $ref: "#/components/parameters/projectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceSymbolId, replacementSymbolId]
+              properties:
+                sourceSymbolId:
+                  type: string
+                  format: uuid
+                replacementSymbolId:
+                  type: string
+                  format: uuid
+                note:
+                  type: string
+                  maxLength: 500
+      responses:
+        "201":
+          description: Override saved
+        "409":
+          description: Replacement needs approval before use
+  /admin/companies/{companyId}/projects/{projectId}/overrides/{overrideId}:
+    delete:
+      operationId: deleteProjectLibraryOverride
+      tags: [admin-library]
+      summary: Remove a project-only replacement rule
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+        - $ref: "#/components/parameters/projectId"
+        - name: overrideId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Override removed
+  /admin/companies/{companyId}/assets/request:
+    post:
+      operationId: requestPrivateLibraryUpload
+      tags: [admin-library]
+      summary: Create a short-lived private CAD upload
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, contentType, sizeBytes]
+              properties:
+                displayName:
+                  type: string
+                contentType:
+                  type: string
+                sizeBytes:
+                  type: integer
+                  maximum: 26214400
+      responses:
+        "201":
+          description: Temporary upload URL and asset ID
+        "403":
+          description: Approved company admin access is required
+  /admin/companies/{companyId}/assets/{assetId}/complete:
+    post:
+      operationId: completePrivateLibraryUpload
+      tags: [admin-library]
+      summary: Verify a private upload and mark it ready
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: File verified and saved privately
+        "413":
+          description: File size did not match the approved limit
+  /admin/companies/{companyId}/assets/{assetId}/download:
+    get:
+      operationId: downloadPrivateLibraryAsset
+      tags: [admin-library]
+      summary: Download a private company CAD file
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/companyId"
+        - name: assetId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Private CAD file stream
+        "403":
+          description: Approved company admin access is required
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __session
+  parameters:
+    companyId:
+      name: companyId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    projectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    AdminSession:
+      type: object
+      required: [memberships, canCreateCompany]
+      properties:
+        memberships:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyMembership"
+        canCreateCompany:
+          type: boolean
+    CompanyMembership:
+      type: object
+      required: [companyId, companyName, role]
+      properties:
+        companyId:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+        role:
+          type: string
+          enum: [owner, admin, member]
+    Company:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CompanyLibrary:
+      type: object
+      required: [symbols, assets, projects, audit]
+      properties:
+        symbols:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibrarySymbol"
+        assets:
+          type: array
+          items:
+            type: object
+        projects:
+          type: array
+          items:
+            type: object
+        audit:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEvent"
+    AuditEvent:
+      type: object
+      required: [id, actorClerkUserId, eventType, recordType, recordId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorClerkUserId:
+          type: string
+        eventType:
+          type: string
+        recordType:
+          type: string
+        recordId:
+          type: string
+        details:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+    LibrarySymbol:
+      allOf:
+        - $ref: "#/components/schemas/LibrarySymbolInput"
+        - type: object
+          required: [id, status]
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum: [needs-review, approved, excluded]
+    LibrarySymbolInput:
+      type: object
+      required: [id, name, category, discipline]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        discipline:
+          type: string
+          enum: [P&ID, PFD]
+        entityCount:
+          type: integer
+        hasVectorGeometry:
+          type: boolean
+
